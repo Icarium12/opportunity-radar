@@ -44,3 +44,6 @@ jobs:
             git commit -m "Scan $(date -u +'%Y-%m-%d')"
             git push
           fi
+
+
+          
