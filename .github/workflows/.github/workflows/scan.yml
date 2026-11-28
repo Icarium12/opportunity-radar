@@ -1,0 +1,46 @@
+name: Daily opportunity scan
+
+on:
+  schedule:
+    - cron: "0 6 * * *"   # every day at 06:00 UTC (07:00 in West Africa)
+  workflow_dispatch:        # lets you press "Run workflow" any time
+
+permissions:
+  contents: write
+
+concurrency:
+  group: scan
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run scanner
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          DASHBOARD_URL: ${{ vars.DASHBOARD_URL }}
+        run: python scanner/scan.py
+
+      - name: Save results
+        run: |
+          git config user.name "opportunity-radar-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add docs/data.json scanner/seen.json
+          if git diff --cached --quiet; then
+            echo "No changes"
+          else
+            git commit -m "Scan $(date -u +'%Y-%m-%d')"
+            git push
+          fi
